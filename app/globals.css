@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7faf6; /* 極淡綠白 */
+  --foreground: #1f2a22; /* 墨綠黑 */
+  --surface: #ffffff;
+  --accent: #3f7d5c; /* 森綠(主視覺) */
+  --accent-soft: #e8f2eb; /* 淺綠底 */
+  --border: #dce6dd; /* 偏綠邊線 */
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-line: var(--border);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), "PingFang TC", "Microsoft JhengHei",
+    "Noto Sans TC", sans-serif;
+}
+
+/* 格點背景,用於首頁與空狀態 */
+.bead-grid {
+  background-image:
+    radial-gradient(circle, rgba(63, 125, 92, 0.13) 1.5px, transparent 1.6px);
+  background-size: 14px 14px;
+}
+
+/* 保留換行的說明文字 */
+.prewrap {
+  white-space: pre-wrap;
+}

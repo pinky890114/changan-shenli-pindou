@@ -1,0 +1,143 @@
+// Prisma schema —— 拼豆選購網站
+// 結構:商品(含底價) → 規格群組(門派 / 特殊燙 …) → 選項(含加價與圖片)
+// 一件商品可同時選多個群組的選項,成交價 = 商品底價 + 各選項加價總和。
+// 資料庫: SQLite(單檔案,個人小規模適用;日後可換 Postgres)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 商品,例:拼豆鑰匙圈、拼豆立牌
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  basePrice   Int      @default(0) // 底價(台幣整數),首頁顯示「$xxx 起」
+  summary     String? // 一句話簡介(首頁卡片用)
+  description String? // 商品說明(商品頁用,支援換行)
+  spec        String? // 規格說明:尺寸、材質、重量、工期等
+  imageUrl    String? // 主圖
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  images      ProductImage[]
+  optionGroups OptionGroup[]
+}
+
+// 商品附圖(主圖之外的細節照 / 情境照)
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  imageUrl  String
+  caption   String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+// 規格群組,例:門派、特殊燙。後台可自由新增/改名/排序。
+model OptionGroup {
+  id        String   @id @default(cuid())
+  productId String
+  name      String // 群組名稱,例:門派
+  note      String? // 群組說明,顯示於選項上方
+  required  Boolean  @default(true) // 是否必選(特殊燙通常非必選)
+  multiple  Boolean  @default(false) // 是否可多選(特殊燙可同時加好幾種)
+  active    Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  options Option[]
+}
+
+// 選項,例:純陽(+0)、燙金(+30)
+model Option {
+  id          String   @id @default(cuid())
+  groupId     String
+  name        String // 選項名稱
+  priceDelta  Int      @default(0) // 加價(台幣整數,可為 0;允許負數做折扣)
+  description String? // 選項補充說明
+  imageUrl    String? // 選項示意圖
+  active      Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  group          OptionGroup          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  orderItemOptions OrderItemOption[]
+}
+
+// 訂單
+model Order {
+  id           String      @id @default(cuid())
+  orderNo      String      @unique // 好記的訂單編號,例:P20261203-0001
+  nickname     String // 暱稱(客人慣用稱呼)
+  contactType  ContactType @default(LINE) // 聯絡管道
+  contact      String // 聯絡方式內容(LINE ID / IG 帳號 …)
+  note         String? // 訂單備註
+  status       OrderStatus @default(PENDING)
+  paid         Boolean     @default(false) // 是否已收款(手動對帳)
+  totalAmount  Int         @default(0) // 訂單總額(下單當下計算)
+  agreedTerms  Boolean     @default(false) // 是否已勾選同意購買須知
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items OrderItem[]
+}
+
+// 訂單品項:記錄下單當下的商品與選項快照
+model OrderItem {
+  id          String @id @default(cuid())
+  orderId     String
+  productId   String? // 原始商品 id(僅供後台回查;商品刪除後此 id 會失效,訂單仍以下方快照為準)
+  productName String // 商品名稱快照
+  basePrice   Int // 底價快照
+  unitPrice   Int // 單價快照(底價 + 加價總和)
+  quantity    Int    @default(1)
+  note        String? // 此件的備註(客人於商品頁填寫,例:指定配件顏色)
+
+  order   Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  options OrderItemOption[]
+}
+
+// 訂單品項所選的規格快照
+model OrderItemOption {
+  id          String  @id @default(cuid())
+  orderItemId String
+  optionId    String? // 原始選項 id(選項刪除後設為 null)
+  groupName   String // 群組名稱快照,例:門派
+  optionName  String // 選項名稱快照,例:純陽
+  priceDelta  Int     @default(0) // 加價快照
+
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  option    Option?   @relation(fields: [optionId], references: [id], onDelete: SetNull)
+}
+
+// 聯絡管道
+enum ContactType {
+  LINE
+  IG
+  OTHER
+}
+
+// 訂單狀態流程(手作商品:確認 → 排豆 → 熨燙 → 出貨)
+enum OrderStatus {
+  PENDING // 待確認
+  CONFIRMED // 已確認(待付款 / 已排入)
+  BEADING // 排豆中
+  IRONING // 熨燙中
+  READY // 待寄出
+  SHIPPED // 已寄出
+  COMPLETED // 完成
+  CANCELLED // 取消
+}
