@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { formatDollar } from "@/lib/orders";
 import { SHORT_NOTICE } from "@/lib/policy";
 
+// 每次請求都查資料庫;否則 next build 會用建置當下的資料庫內容預先產生靜態頁
+export const dynamic = "force-dynamic";
+
 // 首頁:商品清單與底價
 export default async function HomePage() {
   const products = await prisma.product.findMany({

@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { makeOrderNo } from "@/lib/orders";
 import { isAuthenticated } from "@/lib/auth";
-import { ContactType, OrderStatus } from "@prisma/client";
+import { ContactType, OrderStatus, Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -165,36 +165,51 @@ export async function createOrder(
     0,
   );
 
-  // 產生當日流水號的訂單編號
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
-  const todayCount = await prisma.order.count({
-    where: { createdAt: { gte: startOfDay } },
-  });
-  const orderNo = makeOrderNo(todayCount + 1);
 
-  const order = await prisma.order.create({
-    data: {
-      orderNo,
-      nickname,
-      contactType,
-      contact,
-      note: note || null,
-      totalAmount,
-      agreedTerms: true,
-      items: {
-        create: items.map((i) => ({
-          productId: i.productId,
-          productName: i.productName,
-          basePrice: i.basePrice,
-          unitPrice: i.unitPrice,
-          quantity: i.quantity,
-          note: i.note || null,
-          options: { create: i.options },
-        })),
-      },
-    },
-  });
+  // 訂單編號 = 當日流水號 + 隨機尾碼。同時下單時流水號可能撞號,
+  // orderNo 為 @unique,遇到唯一鍵衝突(P2002)就重新計算編號再試幾次。
+  const MAX_ATTEMPTS = 5;
+  let order: { orderNo: string } | null = null;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS && !order; attempt++) {
+    const todayCount = await prisma.order.count({
+      where: { createdAt: { gte: startOfDay } },
+    });
+    try {
+      order = await prisma.order.create({
+        data: {
+          orderNo: makeOrderNo(todayCount + 1),
+          nickname,
+          contactType,
+          contact,
+          note: note || null,
+          totalAmount,
+          agreedTerms: true,
+          items: {
+            create: items.map((i) => ({
+              productId: i.productId,
+              productName: i.productName,
+              basePrice: i.basePrice,
+              unitPrice: i.unitPrice,
+              quantity: i.quantity,
+              note: i.note || null,
+              options: { create: i.options },
+            })),
+          },
+        },
+      });
+    } catch (e) {
+      const isUniqueConflict =
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === "P2002";
+      if (!isUniqueConflict || attempt === MAX_ATTEMPTS) {
+        if (isUniqueConflict) return { error: "系統忙碌中,請稍後再試一次" };
+        throw e;
+      }
+    }
+  }
+  if (!order) return { error: "系統忙碌中,請稍後再試一次" };
 
   revalidatePath("/admin/orders");
   redirect(`/order/${order.orderNo}`);
