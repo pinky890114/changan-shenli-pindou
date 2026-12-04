@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import {
   CONTACT_TYPE_LABELS,
+  maskContact,
+  normalizeOrderNo,
   ORDER_STATUS_DESCRIPTIONS,
   ORDER_STATUS_FLOW,
   ORDER_STATUS_LABELS,
@@ -15,7 +17,8 @@ import ClearCart from "@/components/ClearCart";
 export default async function OrderPage({
   params,
 }: PageProps<"/order/[orderNo]">) {
-  const { orderNo } = await params;
+  const { orderNo: rawOrderNo } = await params;
+  const orderNo = normalizeOrderNo(rawOrderNo);
 
   const order = await prisma.order.findUnique({
     where: { orderNo },
@@ -163,7 +166,7 @@ export default async function OrderPage({
           <div className="flex gap-3">
             <dt className="w-20 shrink-0 text-gray-400">聯絡方式</dt>
             <dd>
-              {CONTACT_TYPE_LABELS[order.contactType]}・{order.contact}
+              {CONTACT_TYPE_LABELS[order.contactType]}・{maskContact(order.contact)}
             </dd>
           </div>
           {order.note && (

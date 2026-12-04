@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { normalizeOrderNo } from "@/lib/orders";
 import StatusBadge from "@/components/StatusBadge";
 
 export const metadata: Metadata = { title: "查訂單" };
@@ -12,7 +13,8 @@ export default async function LookupPage({
 }: PageProps<"/lookup">) {
   const params = await searchParams;
   const raw = params.no;
-  const orderNo = (Array.isArray(raw) ? raw[0] : raw)?.trim().toUpperCase();
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  const orderNo = first ? normalizeOrderNo(first) : undefined;
 
   // 送出表單後導向帶查詢字串的網址,讓結果可被分享/重新載入
   async function search(formData: FormData) {
@@ -39,7 +41,7 @@ export default async function LookupPage({
     <div className="mx-auto max-w-xl px-4 py-10">
       <h1 className="mb-2 text-2xl font-bold tracking-tight">查訂單</h1>
       <p className="mb-6 text-sm text-gray-500">
-        請輸入下單時取得的訂單編號,例:P20261203-0001
+        請輸入下單時取得的完整訂單編號(含後方英數代碼),例:P20261203-0001-K7M2QX
       </p>
 
       <form action={search} className="flex gap-2">

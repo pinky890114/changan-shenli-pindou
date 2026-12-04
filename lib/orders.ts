@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { ContactType, OrderStatus } from "@prisma/client";
 
 // 訂單狀態的中文標籤
@@ -70,13 +71,44 @@ export const CONTACT_TYPE_PLACEHOLDERS: Record<ContactType, string> = {
 
 export const ALL_CONTACT_TYPES: ContactType[] = ["LINE", "IG", "OTHER"];
 
-// 產生好記的訂單編號:P + 日期 + 4 碼流水號
-export function makeOrderNo(sequence: number, date = new Date()): string {
+// 訂單編號隨機尾碼用的字元:全大寫,排除容易混淆的 0/O、1/I/L
+const ORDER_NO_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+const ORDER_NO_SUFFIX_LENGTH = 6;
+
+// 隨機尾碼(使用 crypto.randomInt,不可用 Math.random)
+function randomOrderSuffix(): string {
+  let out = "";
+  for (let i = 0; i < ORDER_NO_SUFFIX_LENGTH; i++) {
+    out += ORDER_NO_ALPHABET[crypto.randomInt(ORDER_NO_ALPHABET.length)];
+  }
+  return out;
+}
+
+// 產生訂單編號:P + 日期 + 4 碼流水號 + 6 碼隨機尾碼,例:P20261203-0001-K7M2QX
+// 訂單頁是公開網址,隨機尾碼讓編號無法被逐筆猜出別人的訂單。
+// (舊格式 P20261203-0001 的既有訂單仍可在後台與查詢頁使用)
+export function makeOrderNo(
+  sequence: number,
+  date = new Date(),
+  suffix = randomOrderSuffix(),
+): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   const seq = String(sequence).padStart(4, "0");
-  return `P${y}${m}${d}-${seq}`;
+  return `P${y}${m}${d}-${seq}-${suffix}`;
+}
+
+// 正規化使用者輸入的訂單編號(去空白、轉大寫)
+export function normalizeOrderNo(raw: string): string {
+  return raw.trim().toUpperCase();
+}
+
+// 公開頁面遮罩聯絡方式:只留前 2 碼(很短時留更少),客人自己看得出是哪一個即可
+export function maskContact(contact: string): string {
+  const chars = Array.from(contact);
+  const visible = Math.min(2, Math.floor((chars.length - 1) / 2));
+  return `${chars.slice(0, Math.max(0, visible)).join("")}***`;
 }
 
 // 台幣金額格式化(後台用,顯示 NT$)
