@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import ProductForm from "@/components/admin/ProductForm";
 import ProductImageManager from "@/components/admin/ProductImageManager";
+import DuplicateProductButton from "@/components/admin/DuplicateProductButton";
 import OptionGroupManager from "@/components/admin/OptionGroupManager";
 
 // 編輯商品:基本資料 / 附圖 / 規格
@@ -35,13 +36,19 @@ export default async function EditProductPage({
         >
           ← 回商品列表
         </Link>
-        <Link
-          href={`/product/${product.id}`}
-          target="_blank"
-          className="text-sm text-gray-500 hover:text-accent"
-        >
-          前台檢視 ↗
-        </Link>
+        <div className="flex items-center gap-4 text-sm">
+          <DuplicateProductButton
+            id={product.id}
+            className="text-gray-500 hover:text-accent"
+          />
+          <Link
+            href={`/product/${product.id}`}
+            target="_blank"
+            className="text-gray-500 hover:text-accent"
+          >
+            前台檢視 ↗
+          </Link>
+        </div>
       </div>
 
       <h1 className="text-xl font-bold">{product.name}</h1>

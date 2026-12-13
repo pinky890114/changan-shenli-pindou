@@ -104,6 +104,59 @@ export async function toggleProductActive(id: string, active: boolean) {
   revalidateCatalog(id);
 }
 
+// 複製商品:帶走基本資料與全部規格群組 / 選項(含已下架者),以一次巢狀 create 完成,失敗不會留下半套。
+// 圖片(主圖、附圖、選項示意圖)一律不複製,避免兩件商品共用同一個檔案。
+// 複本預設下架,不會出現在前台;確認無誤後再手動上架。
+export async function duplicateProduct(id: string) {
+  await requireAuth();
+  const source = await prisma.product.findUnique({
+    where: { id },
+    include: {
+      optionGroups: {
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        include: {
+          options: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
+        },
+      },
+    },
+  });
+  if (!source) throw new Error("找不到此商品");
+
+  const copy = await prisma.product.create({
+    data: {
+      name: `${source.name}(複製)`,
+      basePrice: source.basePrice,
+      summary: source.summary,
+      description: source.description,
+      spec: source.spec,
+      active: false,
+      sortOrder: source.sortOrder,
+      optionGroups: {
+        create: source.optionGroups.map((g) => ({
+          name: g.name,
+          note: g.note,
+          required: g.required,
+          multiple: g.multiple,
+          active: g.active,
+          sortOrder: g.sortOrder,
+          options: {
+            create: g.options.map((o) => ({
+              name: o.name,
+              priceDelta: o.priceDelta,
+              description: o.description,
+              active: o.active,
+              sortOrder: o.sortOrder,
+            })),
+          },
+        })),
+      },
+    },
+  });
+
+  revalidateCatalog(copy.id);
+  redirect(`/admin/products/${copy.id}`);
+}
+
 export async function deleteProduct(id: string) {
   await requireAuth();
   // 連同規格群組與選項一併刪除(schema onDelete: Cascade)
