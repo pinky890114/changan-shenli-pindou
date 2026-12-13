@@ -2,8 +2,9 @@
 
 import { useTransition } from "react";
 import { toggleProductActive, deleteProduct } from "@/app/actions/catalog";
+import DuplicateProductButton from "@/components/admin/DuplicateProductButton";
 
-// 商品列表上的上下架 / 刪除
+// 商品列表上的上下架 / 複製 / 刪除
 export default function ProductRowActions({
   id,
   name,
@@ -25,6 +26,10 @@ export default function ProductRowActions({
       >
         {active ? "下架" : "上架"}
       </button>
+      <DuplicateProductButton
+        id={id}
+        className="text-gray-500 hover:text-accent"
+      />
       <button
         type="button"
         disabled={pending}
